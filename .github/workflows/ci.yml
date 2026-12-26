@@ -28,6 +28,6 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run check
       - run: npm pack --dry-run --ignore-scripts
-      - name: Paketversion und Tag vergleichen
+      - name: Check that the tag matches the package version
         if: startsWith(github.ref, 'refs/tags/')
         run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"

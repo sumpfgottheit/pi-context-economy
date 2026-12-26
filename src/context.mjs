@@ -30,7 +30,7 @@ export function settings(input = {}) {
       : typeof d === 'boolean'
         ? typeof v === 'boolean'
         : typeof d === 'number' && Number.isSafeInteger(v) && v >= 1024
-    if (!valid) throw new Error('Ungültige Einstellung contextEconomy.' + k)
+    if (!valid) throw new Error('Invalid setting contextEconomy.' + k)
     config[k] = v
   }
   return config
@@ -124,9 +124,9 @@ function crop(raw, limit, readOffset, error, ref, path) {
   const buf = Buffer.from(raw)
   const file =
     path && Buffer.byteLength(path) <= limit / 3 && !buf.subarray(-Math.floor(limit / 5)).includes(path)
-      ? '\nPi-Datei: ' + path
+      ? '\nPi output file: ' + path
       : ''
-  const prefix = '\n[… gekürzt, ' + buf.length + ' Bytes. Ohne Wiederholung: ' + reader + ' ref=' + ref
+  const prefix = '\n[… Output truncated from ' + buf.length + ' bytes. Read more without rerunning the command: ' + reader + ' ref=' + ref
   const budget = limit - Buffer.byteLength(prefix + file) - 110
   const headBudget = readOffset ? budget : Math.floor(budget * (error ? 0.3 : 0.6))
   const newline = buf.lastIndexOf(10, headBudget - 1) + 1
@@ -134,7 +134,7 @@ function crop(raw, limit, readOffset, error, ref, path) {
   const head = buf.toString('utf8', 0, cut)
   let hint = ''
   if (readOffset && cut === newline) {
-    hint = ' oder read offset=' + (readOffset + head.split('\n').length - 1)
+    hint = ' or read offset=' + (readOffset + head.split('\n').length - 1)
   }
   let tail = buf.length
   if (!readOffset) {
@@ -246,7 +246,7 @@ export function project(messages, cwd, config, salt = randomBytes(32)) {
 
 export function page(pages, ref, offset, limit) {
   const text = pages.get(ref)
-  if (text === undefined) throw new Error('Ausgabe im aktuellen Kontext nicht verfügbar.')
+  if (text === undefined) throw new Error('This output is no longer available in the current context.')
   const buf = Buffer.from(text)
   if (
     !Number.isSafeInteger(offset) ||
@@ -254,10 +254,10 @@ export function page(pages, ref, offset, limit) {
     offset >= buf.length ||
     boundary(buf, offset) !== offset
   )
-    throw new Error('Ungültiger UTF-8-Byteoffset.')
+    throw new Error('Invalid UTF-8 byte offset.')
   const end = boundary(buf, Math.min(buf.length, offset + limit - 110))
   const next =
-    end === buf.length ? '' : '\n[Weiter: ' + reader + ' ref=' + ref + ' byteOffset=' + end + ']'
+    end === buf.length ? '' : '\n[Continue with ' + reader + ' ref=' + ref + ' byteOffset=' + end + ']'
   return buf.toString('utf8', offset, end) + next
 }
 
@@ -267,7 +267,7 @@ export function writeMetrics(agentDir, model, config, seen, stats) {
   if (!fresh.length) return
   const { O_CREAT, O_APPEND, O_WRONLY, O_NOFOLLOW, O_NONBLOCK } = constants
   if (typeof process.getuid !== 'function' || !O_NOFOLLOW || !O_NONBLOCK) {
-    throw new Error('Messdateien erfordern POSIX-Dateischutz.')
+    throw new Error('Metrics require POSIX file protection.')
   }
   const fd = openSync(
     join(agentDir, 'pi-context-economy-metrics.jsonl'),
@@ -277,7 +277,7 @@ export function writeMetrics(agentDir, model, config, seen, stats) {
   try {
     const st = fstatSync(fd)
     if (!st.isFile() || st.nlink !== 1 || st.mode & 0o077 || st.uid !== process.getuid()) {
-      throw new Error('Unsichere Metrikdatei.')
+      throw new Error('Refusing to write to an unsafe metrics file.')
     }
     const items = fresh.map(({ kind, before, after, skip }) => ({
       kind,

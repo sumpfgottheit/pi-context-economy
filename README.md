@@ -8,24 +8,45 @@ Keep long tool results out of the model's working context while retaining the de
 
 For example, a build may print thousands of lines. The model sees the start and end, including the final status, plus a reference to the omitted output. It can inspect the middle without rerunning the build. The extension makes no extra model calls.
 
+## Why this extension exists
+
+A local **Mistral 5 Nano (95B)** session in Pi 1.12.0 was asked to review a plan across several repositories. In 32 minutes it made 156 tool calls and filled its 262,144-token context window enough to trigger compaction twice. The run was stopped before it delivered a verdict. Searches and large file reads accounted for much of the accumulated text.
+
+The goal was to keep enough evidence in view to finish the review. Cutting off a command's final lines can hide the very failure the model needs to diagnose, so the extension keeps the tail and offers a way to read the missing text.
+
+### What we measured
+
+**Same outputs, smaller previews.** We replayed the original 156 tool results through v0.1.1 with the default settings. It shortened 64 results. Counting each result once, including recovery hints, the model-facing text went from 1,810,533 to 647,197 UTF-8 bytes, a **64.3% reduction**. This offline replay measures text size only. It cannot predict how many follow-up calls a model will make.
+
+**Live runs with the prototype.** We repeated the review on Mistral 5 Nano with the same prompt encouraging targeted searches and short file reads. Both variants used that prompt. Only the second added the prototype's 4 KiB search and 8 KiB shell and file limits.
+
+| Reasoning | Metric | Prompt alone | Prompt + limits | Reduction |
+| --- | --- | ---: | ---: | ---: |
+| High | Uncached input tokens | 187,139 | 127,582 | 31.8% |
+| High | Peak context tokens | 247,208 | 175,572 | 29.0% |
+| Max | Uncached input tokens | 149,449 | 95,278 | 36.2% |
+| Max | Peak context tokens | 200,832 | 145,299 | 27.7% |
+
+These are single runs per setting, measured up to the final answer. The max run with limits finished in 18:12 versus 19:13 without them, despite making 111 tool calls instead of 102. The model chose different searches across runs. Results depend on the task and model, and the extension does not add the research prompt.
+
 ## Install from GitHub
 
 Tested on Linux with Pi 1.12.0 and Node.js 22.19+ or 24. Review the [source](src) before installing an extension.
 
 ```sh
-pi install git:github.com/sumpfgottheit/pi-context-economy@v0.1.0
+pi install git:github.com/sumpfgottheit/pi-context-economy@v0.1.1
 ```
 
 Restart Pi or run `/reload`. The package is active for all models by default. To try it for one session first, use:
 
 ```sh
-pi -e git:github.com/sumpfgottheit/pi-context-economy@v0.1.0
+pi -e git:github.com/sumpfgottheit/pi-context-economy@v0.1.1
 ```
 
 To remove the pinned installation:
 
 ```sh
-pi remove git:github.com/sumpfgottheit/pi-context-economy@v0.1.0
+pi remove git:github.com/sumpfgottheit/pi-context-economy@v0.1.1
 ```
 
 ## How much text reaches the model?
@@ -87,11 +108,11 @@ The extension uses in-memory recovery and does not write full-output copies. Ena
 
 This is **not a secret filter**. The original transcript may contain sensitive data. Pi may still estimate compaction pressure from the original output. Multiple recovery calls can grow context again. The extension does not alter Pi's compaction thresholds.
 
-Operator-facing messages are in German. See [security](SECURITY.md) for private reporting and [contributing](CONTRIBUTING.md) for the offline test setup.
+See [security](SECURITY.md) for private reporting and [contributing](CONTRIBUTING.md) for the offline test setup.
 
 ## Credits and license
 
-**Author** — OpenAI Codex (AI coding agent)
+**Author** — Codex Astra 6.3 (AI coding agent)
 
 **AI reviewers** — Claude Fable 5.2, Tencent HY4, GLM-5.3, DeepSeek V4.1 Flash and Mistral 5 Flash
 

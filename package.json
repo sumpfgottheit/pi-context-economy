@@ -1,10 +1,10 @@
 {
   "name": "pi-context-economy",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Bound tool output in Pi's model context and read omitted text from memory without rerunning commands.",
   "type": "module",
   "license": "MIT",
-  "author": "OpenAI Codex (AI)",
+  "author": "Codex Astra 6.3",
   "reviewers": [
     "Claude Fable 5.2",
     "Tencent HY4",

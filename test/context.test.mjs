@@ -17,7 +17,7 @@ import { page, project, reader, settings, writeMetrics } from '../src/context.mj
 const config = settings()
 const root = mkdtempSync(join(tmpdir(), 'pi-context-economy-'))
 after(() => rmSync(root, { recursive: true, force: true }))
-const text = 'Zeile 🐧 Ä\r\n'.repeat(2400)
+const text = 'Line 🐧 Ä\r\n'.repeat(2400)
 const call = (name, args, id = 'a') => ({ type: 'toolCall', id, name, arguments: args })
 const pair = (name, args, data = text, error = false) => [
   { role: 'assistant', content: [call(name, args)] },
@@ -32,7 +32,7 @@ const pair = (name, args, data = text, error = false) => [
 const view = (messages, options = config) => project(messages, root, options, 'test-session')
 const last = (r) => r.output.at(-1).content[0].text
 
-test('Bytegrenzen, UTF-8 und idempotente Projektion', () => {
+test('Byte limits, UTF-8 and idempotent projection', () => {
   for (const [tool, args, cap, error] of [
     ['bash', { command: 'git -C dir grep pat' }, 4096],
     ['bash', { command: 'cat f' }, 8192],
@@ -57,7 +57,18 @@ test('Bytegrenzen, UTF-8 und idempotente Projektion', () => {
   }
 })
 
-test('Bash behält Anfang, Recap, Pi-Dateihinweis und Fehlerstatus', () => {
+test('Recovery hints and errors are in English', () => {
+  const result = view(pair('read', { path: 'example.txt' }))
+  assert.match(last(result), /Output truncated from \d+ bytes/)
+  assert.match(last(result), /nano_output ref=[a-f0-9]{20} byteOffset=\d+ or read offset=\d+/)
+  const [ref] = result.pages.keys()
+  assert.match(page(result.pages, ref, 0, 1024), /Continue with nano_output/)
+  assert.throws(() => page(result.pages, ref, -1, 1024), /Invalid UTF-8 byte offset/)
+  assert.throws(() => page(new Map(), ref, 0, 1024), /no longer available in the current context/)
+  assert.throws(() => settings({ readMaxBytes: 1 }), /Invalid setting contextEconomy.readMaxBytes/)
+})
+
+test('Bash preserves the start, recap, Pi file hint and exit status', () => {
   const end = 'PLAY RECAP\n[Showing lines 1-5. Full output: /tmp/pi-file]\nCommand exited with code 2'
   const input = pair('bash', { command: 'playbook' }, 'START\n' + text + end, true)
   const r = view(input)
@@ -67,11 +78,11 @@ test('Bash behält Anfang, Recap, Pi-Dateihinweis und Fehlerstatus', () => {
   const user = {
     role: 'bashExecution',
     command: 'cat x',
-    output: text + 'ENDE',
+    output: text + 'END',
     exitCode: 0,
     fullOutputPath: '/tmp/saved',
   }
-  assert.match(view([user]).output[0].output, /\/tmp\/saved/)
+  assert.match(view([user]).output[0].output, /Pi output file: \/tmp\/saved/)
   const longPath = '/tmp/' + 'a/'.repeat(150) + 'saved'
   assert.ok(view([{ ...user, fullOutputPath: longPath }]).output[0].output.includes(longPath))
   assert.equal(view([{ ...user, exitCode: undefined }]).stats[0].kind, 'bash')
@@ -85,7 +96,7 @@ test('Bash behält Anfang, Recap, Pi-Dateihinweis und Fehlerstatus', () => {
   )
 })
 
-test('Vollständige Lesezeilen, korrekter Offset, kein Sprung bei zu langer Zeile', () => {
+test('File reads keep whole lines and accurate offsets even with long lines', () => {
   for (const offset of [21, '21']) {
     const r = view(pair('read', { path: 'a', offset }))
     const head = last(r).split('\n[…')[0]
@@ -99,7 +110,7 @@ test('Vollständige Lesezeilen, korrekter Offset, kein Sprung bei zu langer Zeil
   assert.doesNotMatch(last(r), /read offset=/)
 })
 
-test('Ausschnitte ohne erneute Ausführung lückenlos und nur im sichtbaren Verlauf', () => {
+test('Pages cover the visible result without rerunning the command', () => {
   const r = view(pair('bash', { command: 'once' }))
   const ref = last(r).match(/ref=(\w+)/)[1]
   let offset = 0,
@@ -107,7 +118,7 @@ test('Ausschnitte ohne erneute Ausführung lückenlos und nur im sichtbaren Verl
   while (offset < Buffer.byteLength(text)) {
     const part = page(r.pages, ref, offset, 1024)
     assert.ok(Buffer.byteLength(part) <= 1024)
-    const [chunk, more] = part.split('\n[Weiter:')
+    const [chunk, more] = part.split('\n[Continue with')
     out += chunk
     offset = Buffer.byteLength(out)
     if (more) assert.equal(Number(more.match(/byteOffset=(\d+)/)[1]), offset)
@@ -120,7 +131,7 @@ test('Ausschnitte ohne erneute Ausführung lückenlos und nur im sichtbaren Verl
   assert.equal(view(pair(reader, {})).stats.length, 0)
 })
 
-test('Anweisungen, Skills, geschützte Verzeichnisse und Suchmuster', () => {
+test('Instructions, skills, protected directories and search patterns', () => {
   for (const path of [
     'AGENTS.md',
     'docs/AGENTS.override.md',
@@ -162,7 +173,7 @@ test('Anweisungen, Skills, geschützte Verzeichnisse und Suchmuster', () => {
   ]) {
     assert.equal(view(pair('bash', { command })).stats[0].kind, 'search')
   }
-  assert.equal(view(pair('bash', { command: 'echo "siehe grep doku"; cat x' })).stats[0].kind, 'bash')
+  assert.equal(view(pair('bash', { command: 'echo "see grep docs"; cat x' })).stats[0].kind, 'bash')
   for (const command of [
     'echo "AGENTS.md"; cat big.log',
     'cat big.log # SKILL.md',
@@ -175,7 +186,7 @@ test('Anweisungen, Skills, geschützte Verzeichnisse und Suchmuster', () => {
   }
 })
 
-test('Eigene Schutzpfade, Wurzeln und Windows-Trenner', () => {
+test('Explicit path protection, roots and Windows separators', () => {
   for (const path of [
     'C:\\work\\AGENTS.md',
     'C:\\work\\.agents\\skills\\a\\usage.md',
@@ -204,7 +215,7 @@ test('Eigene Schutzpfade, Wurzeln und Windows-Trenner', () => {
   )
 })
 
-test('Ohne POSIX-UID wird keine Metrikdatei angelegt', () => {
+test('No metrics file is created without a POSIX user ID', () => {
   const getuid = process.getuid
   const dir = mkdtempSync(join(root, 'non-posix-'))
   try {
@@ -216,7 +227,7 @@ test('Ohne POSIX-UID wird keine Metrikdatei angelegt', () => {
   }
 })
 
-test('Bei !-Befehlen misst die Grenze die Ausgabe ohne Befehlszeile', () => {
+test('User shell limits apply to output only', () => {
   const command = 'x'.repeat(10000)
   const r = view([{ role: 'bashExecution', command, output: text, exitCode: 0 }])
   assert.equal(r.output[0].command, command)
@@ -224,7 +235,7 @@ test('Bei !-Befehlen misst die Grenze die Ausgabe ohne Befehlszeile', () => {
   assert.ok(r.stats[0].after <= config.bashMaxBytes)
 })
 
-test('Leere, doppelte, ungültige oder rundenübergreifend wiederverwendete IDs', () => {
+test('Empty, duplicate, malformed and reused call IDs', () => {
   const [a, b] = pair('read', { path: 'a' })
   const protectedCall = call('read', { path: 'AGENTS.md' })
   const malformed = [{ role: 'assistant', content: null }, b]
@@ -258,7 +269,7 @@ test('Leere, doppelte, ungültige oder rundenübergreifend wiederverwendete IDs'
   assert.equal(r.output[3], b)
 })
 
-test('Gesamtbudget über mehrere Texte, Bilder und Systemnachrichten unverändert', () => {
+test('Text blocks share one budget while images and system messages stay intact', () => {
   const [a, b] = pair('mcp__test', {})
   const image = { type: 'image', data: 'AA==', mimeType: 'image/png' }
   b.content = [{ type: 'text', text: 'a'.repeat(5000) }, image, { type: 'text', text: 'b'.repeat(5000) }]
@@ -278,7 +289,7 @@ test('Gesamtbudget über mehrere Texte, Bilder und Systemnachrichten unveränder
   assert.equal(view(pair('read', { path: 'x' }, 'abc')).stats.length, 0)
 })
 
-test('Handler, Modellwechsel, Metrik und Ausfälle der Ablage', async () => {
+test('Hooks, model switches, metrics and storage failures', async () => {
   // Mock only Pi imports. Exercise the actual entry point without a model or network.
   const path = join(root, 'pi-context-economy-metrics.jsonl')
   const imports = new Map([
@@ -327,14 +338,17 @@ test('Handler, Modellwechsel, Metrik und Ausfälle der Ablage', async () => {
   start()
   assert.ok(tools.includes(reader))
   const first = run()
+  assert.equal(registered.label, 'Read omitted tool output')
+  assert.match(registered.description, /without rerunning the command/)
+  assert.ok(notices.includes('Pi Context Economy active (example/small)'))
   assert.deepEqual(run(), first)
   assert.ok(!existsSync(path))
   const ref = first.messages[1].content[0].text.match(/ref=(\w+)/)[1]
   assert.ok(
-    (await registered.execute('id', { ref }, null, null, ctx)).content[0].text.startsWith('Zeile'),
+    (await registered.execute('id', { ref }, null, null, ctx)).content[0].text.startsWith('Line'),
   )
   session = 'two'
-  await assert.rejects(registered.execute('id', { ref }, null, null, ctx))
+  await assert.rejects(registered.execute('id', { ref }, null, null, ctx), /unavailable in the current session/)
   session = 'one'
   events.session_tree()
   await assert.rejects(registered.execute('id', { ref }, null, null, ctx))
@@ -342,6 +356,7 @@ test('Handler, Modellwechsel, Metrik und Ausfälle der Ablage', async () => {
   events.model_select({}, ctx)
   assert.ok(!tools.includes(reader))
   assert.equal(run(), undefined)
+  assert.ok(notices.includes('Pi Context Economy inactive (example/other)'))
   ctx.model.id = 'small'
   events.model_select({}, ctx)
   assert.ok(tools.includes(reader))
@@ -353,7 +368,7 @@ test('Handler, Modellwechsel, Metrik und Ausfälle der Ablage', async () => {
   run()
   const records = readFileSync(path, 'utf8').trim().split('\n')
   assert.equal(records.length, 1)
-  assert.ok(!records[0].includes('Zeile') && !records[0].includes('once'))
+  assert.ok(!records[0].includes('Line') && !records[0].includes('once'))
   assert.equal(statSync(path).mode & 0o777, 0o600)
   const record = JSON.parse(records[0])
   assert.equal(record.version, 2)
@@ -392,10 +407,11 @@ test('Handler, Modellwechsel, Metrik und Ausfälle der Ablage', async () => {
   assert.match(failed.messages[1].content[0].text, /nano_output/)
   assert.deepEqual(run(), failed)
   assert.equal(readFileSync(target, 'utf8'), 'untouched')
-  assert.equal(notices.filter((x) => x.includes('nicht speichern')).length, 1)
+  assert.equal(notices.filter((x) => x.includes('could not save metrics')).length, 1)
   prefs = { readMaxBytes: 1 }
   assert.ok(tools.includes(reader))
   events.session_start({ reason: 'resume' }, ctx)
+  assert.ok(notices.some(message => message.includes('Check contextEconomy in settings.json')))
   assert.ok(!tools.includes(reader))
   assert.equal(run(), undefined)
   start()

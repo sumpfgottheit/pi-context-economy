@@ -18,7 +18,7 @@ const model = {
   contextWindow: 262144,
 }
 
-test('Pi lädt das Paket und kann ohne erneuten Aufruf nachlesen', async (t) => {
+test('Pi loads the package and pages through output without rerunning the command', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'pi-context-economy-sdk-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const cwd = join(root, 'project')
@@ -29,13 +29,13 @@ test('Pi lädt das Paket und kann ohne erneuten Aufruf nachlesen', async (t) => 
   process.env.PI_CODING_AGENT_DIR = agentDir
   process.env.PI_OFFLINE = '1'
   globalThis.fetch = () => {
-    throw new Error('Netzwerkzugriff im Offline-Test')
+    throw new Error('Unexpected network access in the offline test')
   }
 
   const { createAgentSession, SessionManager } = await import('@earendil-works/pi-coding-agent')
   const packageDir = fileURLToPath(new URL('../', import.meta.url))
   const messages = [
-    { role: 'system', sections: { rules: 'Behalten' }, content: '', timestamp: 0 },
+    { role: 'system', sections: { rules: 'Keep this message' }, content: '', timestamp: 0 },
     {
       role: 'assistant',
       content: [{ type: 'toolCall', id: 'a', name: 'bash', arguments: { command: 'probe' } }],

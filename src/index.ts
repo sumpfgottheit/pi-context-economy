@@ -49,7 +49,7 @@ export default function contextEconomy(pi: ExtensionAPI) {
   }
 
   function announce(ctx: ExtensionContext, active: boolean) {
-    const state = "Pi Context Economy " + (active ? "aktiv" : "inaktiv") + " (" + (selected(ctx) || "kein Modell") + ")";
+    const state = "Pi Context Economy " + (active ? "active" : "inactive") + " (" + (selected(ctx) || "no model selected") + ")";
     if (notice !== state) notify(ctx, state, "info");
     notice = state;
   }
@@ -64,7 +64,7 @@ export default function contextEconomy(pi: ExtensionAPI) {
       config = settings(Reflect.get(pi.getSettings(), "contextEconomy"));
     } catch {
       config = settings({ enabled: false });
-      notify(ctx, "Pi Context Economy deaktiviert. Bitte contextEconomy in settings.json prüfen.", "warning");
+      notify(ctx, "Pi Context Economy is disabled. Check contextEconomy in settings.json.", "warning");
     }
     syncReader(ctx);
   });
@@ -77,8 +77,8 @@ export default function contextEconomy(pi: ExtensionAPI) {
 
   pi.registerTool({
     name: reader,
-    label: "Werkzeugausgabe nachlesen",
-    description: "Liest einen Ausschnitt aus dem aktuellen Ergebnis im Speicher. Führt den ursprünglichen Befehl nie erneut aus. byteOffset ist eine UTF-8-Byteposition ab 0.",
+    label: "Read omitted tool output",
+    description: "Read a page of tool output from memory without rerunning the command. Use the ref and zero-based UTF-8 byteOffset from the preview.",
     defaultActive: false,
     parameters: Type.Object({
       ref: Type.String({ pattern: "^[a-f0-9]{20}$" }),
@@ -86,7 +86,7 @@ export default function contextEconomy(pi: ExtensionAPI) {
     }),
     async execute(_id, { ref, byteOffset }, _signal, _update, ctx) {
       if (!enabled(ctx) || owner !== ctx.sessionManager.getSessionId()) {
-        throw new Error("Ausgabe in dieser Sitzung nicht verfügbar.");
+        throw new Error("This output is unavailable in the current session.");
       }
       const text = page(pages, ref, byteOffset ?? 0, config.readMaxBytes);
       return { content: [{ type: "text", text }], details: {} };
@@ -112,7 +112,7 @@ export default function contextEconomy(pi: ExtensionAPI) {
         writeMetrics(getAgentDir(), selected(ctx), config, seen, stats);
       } catch {
         metricFailed = true;
-        notify(ctx, "Pi Context Economy konnte die Messung nicht speichern. Die Kürzung bleibt aktiv.", "warning");
+        notify(ctx, "Pi Context Economy could not save metrics. Output limits are still active.", "warning");
       }
     }
     if (pages.size) return { messages: output };

@@ -1,6 +1,6 @@
 # Credits
 
-**Author** — OpenAI Codex (AI coding agent)
+**Author** — Codex Astra 6.3 (AI coding agent)
 
 **Maintainer and publisher** — [sumpfgottheit](https://github.com/sumpfgottheit)
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 - 2026-12-27
+
+- Switch status messages, warnings, tool descriptions, recovery hints and errors to English.
+- Credit Codex Astra 6.3 as the author.
+- Document the Mistral 5 Nano review that motivated the extension, the live prototype measurements and the output replay with this release.
+
 ## 0.1.0 - 2026-12-27
 
 First public release.
