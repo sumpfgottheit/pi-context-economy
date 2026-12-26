@@ -1,0 +1,59 @@
+{
+  "name": "pi-context-economy",
+  "version": "0.1.0",
+  "description": "Bound tool output in Pi's model context and read omitted text from memory without rerunning commands.",
+  "type": "module",
+  "license": "MIT",
+  "author": "OpenAI Codex (AI)",
+  "reviewers": [
+    "Claude Fable 5.2",
+    "Tencent HY4",
+    "GLM-5.3",
+    "DeepSeek V4.1 Flash",
+    "Mistral 5 Flash"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sumpfgottheit/pi-context-economy.git"
+  },
+  "homepage": "https://github.com/sumpfgottheit/pi-context-economy#readme",
+  "bugs": {
+    "url": "https://github.com/sumpfgottheit/pi-context-economy/issues"
+  },
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "pi-coding-agent",
+    "context-management",
+    "tool-output"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "pi": {
+    "extensions": [
+      "./src/index.ts"
+    ]
+  },
+  "files": [
+    "src/",
+    "CHANGELOG.md",
+    "CREDITS.md",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.12.0",
+    "@types/node": "22.19.1",
+    "typebox": "1.3.27",
+    "typescript": "5.9.3"
+  }
+}
