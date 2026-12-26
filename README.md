@@ -27,6 +27,8 @@ The goal was to keep enough evidence in view to finish the review. Cutting off a
 | Max | Uncached input tokens | 149,449 | 95,278 | 36.2% |
 | Max | Peak context tokens | 200,832 | 145,299 | 27.7% |
 
+**Review quality held up in the Max example.** With 36.2% fewer uncached input tokens, the answer scored **5/6** on the same six review criteria, up from **4/6** with the prompt alone. It flagged, for example, that a new release could recreate a documentation archive after cleanup. At High, the score fell from 3.5/6 to 3/6.
+
 These are single runs per setting, measured up to the final answer. The max run with limits finished in 18:12 versus 19:13 without them, despite making 111 tool calls instead of 102. The model chose different searches across runs. Results depend on the task and model, and the extension does not add the research prompt.
 
 ## Install from GitHub
